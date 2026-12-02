@@ -53,7 +53,8 @@ From the server console, if command execution is available:
 
 ```bash
 cd /home/container/Sultana
-./.runtime/node/bin/npm ci --omit=dev
+export PATH="/home/container/Sultana/.runtime/node/bin:$PATH"
+npm ci --omit=dev
 ```
 
 If the container already has Node/npm in PATH, use `npm ci --omit=dev` instead. Install dependencies once after uploading or changing `package-lock.json`.
@@ -111,12 +112,12 @@ The helper `pterodactyl/start-companions.sh` starts Lavalink and Sultana in the 
 
 It checks for Java, Node.js, the Lavalink jar, the password, and installed bot dependencies before starting.
 
-**Do not replace your current Minecraft startup command blindly.** Pterodactyl normally runs the configured startup command directly, and its documentation notes that shell operators need an explicit shell wrapper. The final startup command must first run this helper and then execute your *exact existing Minecraft Java command* as the foreground process. The exact wrapper depends on the current Startup tab command, jar filename, and XRNodes image. Get those details before changing it.
+**Do not replace your current Minecraft startup command blindly.** Pterodactyl normally runs the configured startup command directly, and its documentation notes that shell operators need an explicit shell wrapper. The final startup command must first run this helper using `bash` (so executable file permissions are not required) and then execute your *exact existing Minecraft Java command* as the foreground process. The exact wrapper depends on the current Startup tab command, jar filename, and XRNodes image. Get those details before changing it.
 
 Conceptually, the wrapper is:
 
 ```bash
-bash -lc 'cd /home/container/Sultana && ./pterodactyl/start-companions.sh; cd /home/container; exec <YOUR-EXISTING-MINECRAFT-STARTUP-COMMAND>'
+bash -lc 'cd /home/container/Sultana && bash ./pterodactyl/start-companions.sh; cd /home/container; exec <YOUR-EXISTING-MINECRAFT-STARTUP-COMMAND>'
 ```
 
 Replace the placeholder with the full current Minecraft Java command exactly as shown in Startup. Do not paste the placeholder literally. If XRNodes does not permit a shell wrapper or multiple child processes, ask support before proceeding.
