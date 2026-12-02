@@ -17,12 +17,18 @@ function parseNodesFromEnv() {
         return null;
     }
 
+    let parsed;
     try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : null;
-    } catch {
-        return null;
+        parsed = JSON.parse(raw);
+    } catch (error) {
+        throw new Error(`LAVALINK_NODES must be valid JSON: ${error.message}`);
     }
+
+    const nodes = Array.isArray(parsed) ? parsed : parsed?.nodes;
+    if (!Array.isArray(nodes) || nodes.length === 0) {
+        throw new Error('LAVALINK_NODES must be a non-empty JSON array (or an object containing a non-empty nodes array).');
+    }
+    return nodes;
 }
 
 function parseNodesPayload(parsed) {
@@ -36,8 +42,10 @@ function parseNodesPayload(parsed) {
 }
 
 function loadNodesFromFile() {
-    const nodesFile = process.env.LAVALINK_NODES_FILE?.trim()
-        || path.join(projectRoot, 'lavalink', 'nodes.json');
+    const configuredFile = process.env.LAVALINK_NODES_FILE?.trim();
+    const nodesFile = configuredFile
+        ? path.resolve(configuredFile)
+        : path.join(projectRoot, 'lavalink', 'nodes.json');
 
     if (!existsSync(nodesFile)) {
         return null;
@@ -46,15 +54,47 @@ function loadNodesFromFile() {
     try {
         const parsed = JSON.parse(readFileSync(nodesFile, 'utf8'));
         return parseNodesPayload(parsed);
-    } catch {
-        return null;
+    } catch (error) {
+        throw new Error(`Could not load Lavalink nodes file "${nodesFile}": ${error.message}`);
     }
 }
 
+function createSingleNodeFromEnv() {
+    const host = process.env.LAVALINK_HOST?.trim();
+    if (!host) {
+        return null;
+    }
+
+    const password = process.env.LAVALINK_PASSWORD;
+    if (!password) {
+        throw new Error('LAVALINK_PASSWORD is required when LAVALINK_HOST is configured.');
+    }
+
+    const port = Number(process.env.LAVALINK_PORT || 2333);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error('LAVALINK_PORT must be a valid TCP port (1-65535).');
+    }
+
+    return [{
+        host,
+        port,
+        password,
+        secure: parseBoolean(process.env.LAVALINK_SECURE, false),
+        name: process.env.LAVALINK_NAME || 'Main',
+    }];
+}
+
 export function getLavalinkNodes() {
+    // Explicit environment configuration must win over the repository's sample
+    // public-node list. This is essential for Pterodactyl/private Lavalink installs.
     const fromJson = parseNodesFromEnv();
     if (fromJson?.length) {
         return fromJson;
+    }
+
+    const singleNode = createSingleNodeFromEnv();
+    if (singleNode) {
+        return singleNode;
     }
 
     const fromFile = loadNodesFromFile();
@@ -62,18 +102,7 @@ export function getLavalinkNodes() {
         return fromFile;
     }
 
-    const host = process.env.LAVALINK_HOST || 'localhost';
-    const port = Number(process.env.LAVALINK_PORT || 2333);
-    const password = process.env.LAVALINK_PASSWORD || 'youshallnotpass';
-    const secure = parseBoolean(process.env.LAVALINK_SECURE, false);
-
-    return [{
-        host,
-        port,
-        password,
-        secure,
-        name: process.env.LAVALINK_NAME || 'Main',
-    }];
+    return [];
 }
 
 export const lavalinkConfig = {
