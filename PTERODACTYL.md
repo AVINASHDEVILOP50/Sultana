@@ -13,20 +13,27 @@ This guide runs Sultana, PostgreSQL, and Lavalink as separate Pterodactyl servic
 6. Set the startup command to:
    `npm start`
 
-## 2. Create PostgreSQL
+## 2. Arrange PostgreSQL (important)
 
-1. Open the bot server's **Databases** tab and create a PostgreSQL database/user if XRNodes exposes that option.
-2. Copy the database host, port, database name, username and password shown by the panel.
-3. Add these environment variables in **Startup** (or the panel's environment-variable editor):
-   - `POSTGRES_HOST` = panel-provided database host
-   - `POSTGRES_PORT` = panel-provided database port
-   - `POSTGRES_DB` = panel-provided database name
-   - `POSTGRES_USER` = panel-provided database username
-   - `POSTGRES_PASSWORD` = panel-provided database password
-   - `POSTGRES_SSL` = `false` for an internal panel database unless XRNodes explicitly requires SSL
-   - `AUTO_MIGRATE` = `true`
-4. Do not use `localhost` for a separately hosted database. Use the exact host the panel gives you.
-5. If the panel does not offer PostgreSQL, ask XRNodes support whether PostgreSQL 15+ can be provisioned and what host/port is reachable from the bot container. Do not substitute SQLite; this bot uses PostgreSQL.
+Sultana uses the Node `pg` driver and requires **PostgreSQL 15+**. The standard Pterodactyl **Databases** tab commonly provisions MySQL/MariaDB, which is **not compatible** with this bot. Do not enter a MySQL database in the PostgreSQL variables.
+
+Choose one PostgreSQL option:
+
+- Ask XRNodes support whether they provide PostgreSQL 15+ and a host/port reachable from your bot server; or
+- Use a managed PostgreSQL provider; or
+- Ask XRNodes whether they allow a separate PostgreSQL server/container with a dedicated allocated TCP port.
+
+Once you have PostgreSQL connection details, add these in the bot server's **Startup** variables:
+
+- `POSTGRES_HOST` = PostgreSQL host/IP supplied by the provider
+- `POSTGRES_PORT` = PostgreSQL port (usually 5432)
+- `POSTGRES_DB` = database name
+- `POSTGRES_USER` = database username
+- `POSTGRES_PASSWORD` = database password
+- `POSTGRES_SSL` = `false` for private/plain TCP connections, or `true` only if the provider requires TLS
+- `AUTO_MIGRATE` = `true`
+
+Alternatively set `POSTGRES_URL` to the provider's complete PostgreSQL connection URI. Do not set both styles with conflicting values. Do not use `localhost` for a separately hosted database. If the provider uses a URI, URL-encode special characters in its username/password as required by the provider.
 
 ## 3. Create a separate Lavalink server
 
