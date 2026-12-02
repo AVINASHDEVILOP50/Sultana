@@ -1,91 +1,146 @@
-# Pterodactyl / XRNodes deployment
+# Single-container Pterodactyl / XRNodes deployment
 
-This guide runs Sultana, PostgreSQL, and Lavalink as separate Pterodactyl services. It does not require changing or stopping an existing Minecraft server. Keep every service on its own allocated port; do not reuse the Minecraft server's allocation.
+This layout runs **Minecraft, Sultana, and Lavalink inside the same existing Pterodactyl server/container**. It does not create another Pterodactyl server for the bot or Lavalink.
 
-## 1. Create the bot server
+Expected files in the existing Minecraft server's Files tab:
 
-1. In the XRNodes panel, create a new server using the Node.js egg.
-2. Choose Node.js 20.10+ (Node 22 LTS is also suitable).
-3. Allocate a free TCP port for the bot's HTTP health/API server (for example, 3000). Do not use the Minecraft port.
-4. Upload/clone this repository into the bot server.
-5. Install dependencies from the server console:
-   `npm ci --omit=dev`
-6. Set the startup command to:
-   `npm start`
+```text
+/home/container/
+├── server.jar                 # keep your existing Minecraft jar/name
+├── server.properties          # keep your existing Minecraft config
+├── world/                     # keep your existing world
+└── Sultana/
+    ├── package.json
+    ├── package-lock.json
+    ├── .env                   # secrets go here only if not using Startup variables
+    ├── src/
+    ├── node_modules/
+    ├── .runtime/
+    │   └── node/              # optional portable Node runtime
+    │       └── bin/node
+    ├── pterodactyl/
+    │   └── start-companions.sh
+    └── lavalink/
+        ├── Lavalink.jar       # download official Lavalink v4 jar; do not commit it here
+        └── application.yml
+```
 
-## 2. Arrange PostgreSQL (important)
+Do not move, rename, overwrite, or delete the existing Minecraft jar, world, plugins, or configuration.
 
-Sultana uses the Node `pg` driver and requires **PostgreSQL 15+**. The standard Pterodactyl **Databases** tab commonly provisions MySQL/MariaDB, which is **not compatible** with this bot. Do not enter a MySQL database in the PostgreSQL variables.
+## Before setup: check the existing container
 
-Choose one PostgreSQL option:
+1. In the XRNodes panel, open the existing Minecraft server's **Startup** tab and note the complete current startup command and Minecraft jar filename.
+2. Check the Console for `java -version`, `node -v`, and `npm -v` if the console supports commands. The container needs Java 17+ and Node.js 20.10+.
+3. If `node` and `npm` are missing, the Java image may not include them. Ask XRNodes support whether this existing server can use an image containing both Java and Node.js, or whether a portable Node.js runtime can run in the server's unprivileged file area. Do not assume the Files tab's Create Directory option installs software.
+4. Check available RAM, CPU, disk, and whether the container permits multiple child processes. Minecraft, Lavalink, and the bot all share the same resource limits.
 
-- Ask XRNodes support whether they provide PostgreSQL 15+ and a host/port reachable from your bot server; or
-- Use a managed PostgreSQL provider; or
-- Ask XRNodes whether they allow a separate PostgreSQL server/container with a dedicated allocated TCP port.
+## 1. Put the repository inside the Minecraft server
 
-Once you have PostgreSQL connection details, add these in the bot server's **Startup** variables:
+1. Create a directory named `Sultana` in the existing server's Files tab.
+2. Upload the contents of this repository **inside that Sultana directory** (so `package.json` is at `/home/container/Sultana/package.json`, not one folder deeper).
+3. Keep the existing Minecraft files in the root untouched.
+4. Upload the official Lavalink v4 release jar into `Sultana/lavalink/` and name it `Lavalink.jar`. The jar is not stored in this Git repository.
 
-- `POSTGRES_HOST` = PostgreSQL host/IP supplied by the provider
-- `POSTGRES_PORT` = PostgreSQL port (usually 5432)
-- `POSTGRES_DB` = database name
-- `POSTGRES_USER` = database username
-- `POSTGRES_PASSWORD` = database password
-- `POSTGRES_SSL` = `false` for private/plain TCP connections, or `true` only if the provider requires TLS
-- `AUTO_MIGRATE` = `true`
+## 2. Install Node.js and bot dependencies
 
-Alternatively set `POSTGRES_URL` to the provider's complete PostgreSQL connection URI. Do not set both styles with conflicting values. Do not use `localhost` for a separately hosted database. If the provider uses a URI, URL-encode special characters in its username/password as required by the provider.
+The bot requires Node.js 20.10 or newer. Java Minecraft images do not necessarily include Node.js.
 
-## 3. Create a separate Lavalink server
+- If `node -v` and `npm -v` work, use those commands.
+- Otherwise, obtain the official Linux x64 Node.js 22 LTS binary archive from nodejs.org, extract it locally, and upload/extract its contents so that `Sultana/.runtime/node/bin/node` and `Sultana/.runtime/node/bin/npm` exist. The startup helper checks this location automatically.
+- Do not install system packages with `apt` or use root commands; a normal Pterodactyl user does not have root access.
 
-1. Create another Pterodactyl server using a Java egg/image. Use Java 17+ (Java 21 is a good choice).
-2. Allocate a free TCP port for Lavalink (normally 2333). This must be different from the Minecraft and bot allocations.
-3. Obtain the official Lavalink v4 `Lavalink.jar` release and upload it to this server.
-4. Upload this repository's `lavalink/application.yml` as the Lavalink configuration file in the Lavalink server's root directory.
-5. In the Lavalink server's Startup variables, set `LAVALINK_PASSWORD` to a long random password you create. Keep it private.
-6. Set the Lavalink startup command to the Java egg's normal jar command, using the uploaded filename, for example:
-   `java -Xms128M -Xmx1G -jar Lavalink.jar`
-7. Start Lavalink and confirm its console says the server is listening on the allocated port.
+From the server console, if command execution is available:
 
-The bot and Lavalink are separate containers: **do not set the bot's LAVALINK_HOST to localhost**. Use the Lavalink allocation's reachable address/IP and allocated port. If XRNodes provides private container-to-container networking, prefer the private address; otherwise use the node address and allocated port. Ask support if containers on the same node cannot reach each other through allocations.
+```bash
+cd /home/container/Sultana
+./.runtime/node/bin/npm ci --omit=dev
+```
 
-## 4. Configure the bot's Startup variables
+If the container already has Node/npm in PATH, use `npm ci --omit=dev` instead. Install dependencies once after uploading or changing `package-lock.json`.
 
-Set these in the bot server's Startup tab:
+## 3. Configure Lavalink in this same container
 
-- `DISCORD_TOKEN` = your Discord bot token
-- `CLIENT_ID` = Discord application ID
-- `GUILD_ID` = your Discord server ID (kept for setup compatibility)
-- `NODE_ENV` = `production`
-- `LOG_LEVEL` = `info`
-- `PORT` = the bot server's allocated HTTP port
-- `WEB_HOST` = `0.0.0.0`
-- `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` = values from step 2
-- `POSTGRES_SSL` = `false`, unless XRNodes explicitly requires SSL
-- `AUTO_MIGRATE` = `true`
-- `LAVALINK_HOST` = reachable address/IP of the Lavalink allocation (not localhost)
-- `LAVALINK_PORT` = Lavalink's allocated port
-- `LAVALINK_PASSWORD` = exactly the same password configured for Lavalink
-- `LAVALINK_SECURE` = `false` for a normal TCP allocation; use `true` only if TLS is actually configured
-- `LAVALINK_NAME` = `XRNodes-Lavalink`
+1. Put the Lavalink v4 jar at `Sultana/lavalink/Lavalink.jar`.
+2. The repository's `lavalink/application.yml` is configured to listen only on `127.0.0.1:2333`. It is not exposed as a public/private separate server.
+3. Set the Pterodactyl Startup environment variable `LAVALINK_PASSWORD` to a long random secret. The same variable is inherited by Lavalink and the bot.
+4. Set the bot's `LAVALINK_HOST=127.0.0.1`, `LAVALINK_PORT=2333`, and `LAVALINK_SECURE=false`.
 
-Do not set `LAVALINK_NODES_FILE` or `LAVALINK_NODES` when using the single self-hosted Lavalink server. The code now gives explicit `LAVALINK_HOST` settings priority over the sample node file.
+Do not use the sample/default Lavalink password. Do not expose port 2333 publicly; loopback is sufficient because both programs share the container.
 
-## 5. Discord configuration and first boot
+## 4. Configure Sultana
 
-1. In the Discord Developer Portal, enable **Server Members Intent** and **Message Content Intent** if you use features that need them.
-2. Invite the bot with the permissions it needs, including Connect and Speak for music.
-3. Start PostgreSQL (if it is a separate service), then Lavalink, then the bot.
-4. On first boot, Sultana runs its database migrations when `AUTO_MIGRATE=true`.
-5. Check the bot console for a successful PostgreSQL connection, Discord login, and a Lavalink node connection.
-6. Check the bot's HTTP health endpoint at `http://<bot-allocation-address>:<bot-port>/health` if the allocation is reachable from your browser.
+Set the bot's required environment variables in the existing server's Startup variables, if XRNodes allows custom variables, or in `Sultana/.env`. **`LAVALINK_PASSWORD` must be a Pterodactyl Startup environment variable** so the Lavalink Java process receives it too:
+
+- `DISCORD_TOKEN`
+- `CLIENT_ID`
+- `GUILD_ID` (if required by your bot configuration)
+- `NODE_ENV=production`
+- `LOG_LEVEL=info`
+- `PORT` = a free local HTTP port, for example `3000`
+- `WEB_HOST=127.0.0.1`
+- `LAVALINK_HOST=127.0.0.1`
+- `LAVALINK_PORT=2333`
+- `LAVALINK_PASSWORD` = the same secret as the Lavalink process
+- `LAVALINK_SECURE=false`
+- `LAVALINK_NAME=Local-Lavalink`
+- `AUTO_MIGRATE=true`
+
+Never commit `.env`, Discord tokens, or passwords to GitHub.
+
+### PostgreSQL is still required
+
+Sultana uses PostgreSQL via the `pg` driver. A standard Minecraft server's Pterodactyl database allocation is commonly MySQL/MariaDB and is not a substitute for PostgreSQL.
+
+Use a PostgreSQL 15+ endpoint from a provider that permits remote connections (for example, a managed PostgreSQL service). Configure:
+
+- `POSTGRES_HOST`
+- `POSTGRES_PORT` (usually `5432`)
+- `POSTGRES_DB`
+- `POSTGRES_USER`
+- `POSTGRES_PASSWORD`
+- `POSTGRES_SSL` (set according to the provider's requirement)
+
+This database does not require another Minecraft/Pterodactyl game server, but it must be a real PostgreSQL service. Do not use `localhost` unless PostgreSQL is actually running inside this same container.
+
+## 5. Start bot and Lavalink alongside Minecraft
+
+The helper `pterodactyl/start-companions.sh` starts Lavalink and Sultana in the background and writes their logs to:
+
+- `Sultana/logs/pterodactyl/lavalink.log`
+- `Sultana/logs/pterodactyl/bot.log`
+
+It checks for Java, Node.js, the Lavalink jar, the password, and installed bot dependencies before starting.
+
+**Do not replace your current Minecraft startup command blindly.** Pterodactyl normally runs the configured startup command directly, and its documentation notes that shell operators need an explicit shell wrapper. The final startup command must first run this helper and then execute your *exact existing Minecraft Java command* as the foreground process. The exact wrapper depends on the current Startup tab command, jar filename, and XRNodes image. Get those details before changing it.
+
+Conceptually, the wrapper is:
+
+```bash
+bash -lc 'cd /home/container/Sultana && ./pterodactyl/start-companions.sh; cd /home/container; exec <YOUR-EXISTING-MINECRAFT-STARTUP-COMMAND>'
+```
+
+Replace the placeholder with the full current Minecraft Java command exactly as shown in Startup. Do not paste the placeholder literally. If XRNodes does not permit a shell wrapper or multiple child processes, ask support before proceeding.
+
+When the Pterodactyl container stops, Docker stops the processes in that container. The helper does not change your Minecraft jar, world, or plugins.
+
+## 6. First test
+
+1. Back up the existing Minecraft server before changing its Startup command.
+2. Confirm Node.js, Java, Lavalink jar, bot dependencies, Discord variables, and PostgreSQL connection are ready.
+3. Only then add the helper call to the existing startup command, preserving the Minecraft command.
+4. Start the server and inspect `Sultana/logs/pterodactyl/lavalink.log` and `bot.log`.
+5. Confirm the Minecraft console reaches its normal `Done` message, the bot logs in, PostgreSQL connects, and the Lavalink node connects.
+
+If Minecraft fails to start, restore the original Startup command. Do not delete the Sultana folder or Minecraft files while troubleshooting.
 
 ## Troubleshooting
 
-- **Music says no Lavalink nodes are connected:** confirm the Lavalink server is running, bot's `LAVALINK_HOST` is not localhost, port is correct, password matches exactly, and both allocations are reachable.
-- **Lavalink authentication failed:** the `LAVALINK_PASSWORD` value in both servers must match exactly.
-- **Connection refused / timeout:** check the Lavalink allocation, server firewall, and whether XRNodes allows server-to-server traffic on that allocation.
-- **Database connection refused:** use the exact database hostname from the panel; localhost only works if PostgreSQL runs in the same container.
-- **Port already in use:** allocate a different free port. Do not alter the existing Minecraft server allocation.
-- **No PostgreSQL option:** ask XRNodes support for PostgreSQL 15+ service access before starting the bot; persistent database storage is required.
+- **node: command not found:** use the portable Node runtime at `Sultana/.runtime/node/bin/` or ask XRNodes about a Java+Node image.
+- **Lavalink jar missing:** verify exact path and filename: `Sultana/lavalink/Lavalink.jar`.
+- **Lavalink auth failed:** ensure the inherited `LAVALINK_PASSWORD` is set and identical for both processes.
+- **Bot cannot reach Lavalink:** with both processes in this same container, use `127.0.0.1:2333`; check Lavalink's log for bind/startup errors.
+- **Database connection failed:** use a PostgreSQL 15+ endpoint, not a MySQL/MariaDB database.
+- **Out of memory / lag:** all three processes share the same RAM and CPU limits. Lavalink and Node use memory in addition to Minecraft's Java heap.
+- **Minecraft startup breaks:** restore the original Startup command; do not guess the jar filename or replace the command with an example.
 
-Never put bot tokens, database passwords, or Lavalink passwords in GitHub files or screenshots. Enter them only in the relevant Pterodactyl Startup variables.
+Never send your Discord token, database password, or Lavalink password in screenshots or chat. Enter secrets only in private Pterodactyl variables or the untracked `.env` file.
