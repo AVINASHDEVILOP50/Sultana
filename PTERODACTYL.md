@@ -69,7 +69,7 @@ Do not use the sample/default Lavalink password. Do not expose port 2333 publicl
 
 ## 4. Configure Sultana
 
-Set the bot's required environment variables in the existing server's Startup variables, if XRNodes allows custom variables, or in `Sultana/.env`:
+Set the bot's required environment variables in the existing server's Startup variables, if XRNodes allows custom variables, or in `Sultana/.env`. **`LAVALINK_PASSWORD` must be a Pterodactyl Startup environment variable** so the Lavalink Java process receives it too:
 
 - `DISCORD_TOKEN`
 - `CLIENT_ID`
