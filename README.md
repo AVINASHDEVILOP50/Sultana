@@ -1,6 +1,6 @@
-# Sultana - Ultimate Discord Bot
+# KKQ - Ultimate Discord Bot
 
-**Sultana** is a powerful, feature-rich Discord bot designed to enhance your server experience with comprehensive moderation tools, engaging economy systems, utility features, and much more. Built with modern Discord.js v14 and PostgreSQL for optimal performance and data persistence.
+**KKQ** is a powerful, feature-rich Discord bot designed to enhance your server experience with comprehensive moderation tools, engaging economy systems, utility features, and much more. Built with modern Discord.js v14 and PostgreSQL for optimal performance and data persistence.
 
 ## Table of Contents
 
@@ -10,7 +10,7 @@
 <a name="features-overview"></a>
 ## Features Overview
 
-Sultana offers a complete suite of tools for Discord server management and community engagement:
+KKQ offers a complete suite of tools for Discord server management and community engagement:
 
 <table>
 <tr>
@@ -87,7 +87,7 @@ Sultana offers a complete suite of tools for Discord server management and commu
 
 
 ## Required Bot Intents
-Sultana requires the following Discord intents:
+KKQ requires the following Discord intents:
 - **Guilds**
 - **Guild Messages**
 - **Message Content**
@@ -115,6 +115,6 @@ Sultana requires the following Discord intents:
 
 ## Thank You
 
-Thank you for choosing Sultana for your Discord server! We're constantly working to improve and add new features based on community feedback.
+Thank you for choosing KKQ for your Discord server! We're constantly working to improve and add new features based on community feedback.
 
 *Last updated: October 2026*
